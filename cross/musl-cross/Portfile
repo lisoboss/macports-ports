@@ -1,0 +1,140 @@
+# -*- coding: utf-8; mode: tcl; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- vim:fenc=utf-8:ft=tcl:et:sw=4:ts=4:sts=4
+
+PortSystem          1.0
+PortGroup           github 1.0
+
+github.tarball_from archive
+github.setup        richfelker musl-cross-make 3635262e4524c991552789af6f36211a335a77b3
+name                musl-cross
+version             0.9.11-15-g3635262
+
+categories          cross devel
+platforms           darwin
+license             MIT
+maintainers         nomaintainer
+
+description         Static-friendly musl-based GCC macOS-to-Linux cross-compilers
+long_description    One-click static-friendly musl-based GCC macOS-to-Linux \
+                    cross-compilers based on richfelker/musl-cross-make. \
+                    By default builds a full cross compiler toolchain \
+                    targeting musl Linux amd64. Supports multiple architectures \
+                    including x86_64, aarch64, and ARM variants.
+
+homepage            https://github.com/richfelker/musl-cross-make
+
+checksums           rmd160  2ff9350c373d3095057fa0bca54685ad09c70c5a \
+                    sha256  60bed670d689d5c2164020960df36b80189dc5617e9763e023672f98a99d567e \
+                    size    213688
+
+# Build dependencies
+depends_build       port:coreutils \
+                    port:findutils \
+                    port:gsed \
+                    port:gawk \
+                    port:gmake \
+                    port:wget
+
+# Patches 
+patchfiles          patch-fix-fopen.patch
+patch.pre_args      -p1
+
+# Runtime dependencies (none needed for cross-compiler)
+depends_run
+
+# Architecture variants
+variant x86_64 description {Build x86_64-linux-musl cross-compiler} {}
+variant aarch64 description {Build aarch64-linux-musl cross-compiler} {}
+variant arm description {Build arm-linux-musleabi cross-compiler} {}
+variant arm_hf description {Build arm-linux-musleabihf cross-compiler} {}
+variant i486 description {Build i486-linux-musl cross-compiler} {}
+
+# Default to x86_64 if no variants selected
+default_variants    +x86_64
+
+# Ensure at least one variant is selected
+if {![variant_isset x86_64] && ![variant_isset aarch64] && ![variant_isset arm] && ![variant_isset arm_hf] && ![variant_isset i486]} {
+    default_variants +x86_64
+}
+
+# Configure environment for macOS compatibility
+configure.env-append \
+                    PATH="${prefix}/libexec/gnubin:$env(PATH)"
+
+# No configure step - musl-cross-make uses make directly
+use_configure       no
+
+# Define targets based on variants
+set targets {}
+if {[variant_isset x86_64]} {
+    lappend targets "x86_64-linux-musl"
+}
+if {[variant_isset aarch64]} {
+    lappend targets "aarch64-linux-musl"
+}
+if {[variant_isset arm]} {
+    lappend targets "arm-linux-musleabi"
+}
+if {[variant_isset arm_hf]} {
+    lappend targets "arm-linux-musleabihf"
+}
+if {[variant_isset i486]} {
+    lappend targets "i486-linux-musl"
+}
+
+post-extract {
+    # Check if the C++ compiler is clang; if so, add -fbracket-depth=512
+    set cxx_version [exec ${configure.cxx} --version]
+    if {[string match "*clang*" $cxx_version]} {
+        build.env-append CXXFLAGS="-fbracket-depth=512"
+    }
+}
+
+# Build configuration
+build.env-append    PATH="${prefix}/libexec/gnubin:$env(PATH)"
+
+build.cmd           gmake
+
+build {
+    # Set up build environment
+    system -W ${worksrcpath} "echo 'OUTPUT=${destroot}${prefix}' > config.mak"
+    system -W ${worksrcpath} "echo 'BINUTILS_VER=2.45' >> config.mak"
+    system -W ${worksrcpath} "echo 'GCC_VER=15.1.0' >> config.mak"
+
+    #DL_CMD = wget -c -O
+    system -W ${worksrcpath} "echo 'DL_CMD=wget -c -O' >> config.mak"    
+    
+    # Build each target
+    foreach target $targets {
+        ui_info "Building cross-compiler for ${target}..."
+        system -W ${worksrcpath} "gmake TARGET=${target} -j${build.jobs}"
+        system -W ${worksrcpath} "gmake TARGET=${target} install"
+    }
+}
+
+# Install step is handled by build phase
+destroot {
+    # The build phase already installs to destroot
+    # Just ensure proper permissions
+    system "find ${destroot}${prefix} -type f -exec chmod 755 {} \\;"
+}
+
+# Post-installation message
+post-activate {
+    ui_msg "musl-cross has been installed."
+    ui_msg "Cross-compilers are available for the following targets:"
+    foreach target $targets {
+        ui_msg "  ${target}-gcc"
+    }
+    ui_msg ""
+    ui_msg "Example usage:"
+    ui_msg "  ${target}-gcc -static -o hello hello.c"
+    ui_msg ""
+    ui_msg "For Rust projects, add to ~/.cargo/config:"
+    ui_msg "  \[target.x86_64-unknown-linux-musl\]"
+    ui_msg "  linker = \"x86_64-linux-musl-gcc\""
+}
+
+# Test phase
+test.run            yes
+test.target         test
+test.env-append     PATH="${destroot}${prefix}/bin:$env(PATH)"

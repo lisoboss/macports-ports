@@ -1,0 +1,39 @@
+diff --git a/hashes/binutils-2.45.tar.gz.sha1 b/hashes/binutils-2.45.tar.gz.sha1
+new file mode 100644
+index 0000000..c3c2173
+--- /dev/null
++++ b/hashes/binutils-2.45.tar.gz.sha1
+@@ -0,0 +1 @@
++80bb9891aeaeceee6374a32302c0a918c9e70b67  binutils-2.45.tar.gz
+diff --git a/patches/binutils-2.45/0001-zlib-zutil.diff b/patches/binutils-2.45/0001-zlib-zutil.diff
+new file mode 100644
+index 0000000..3cd26af
+--- /dev/null
++++ b/patches/binutils-2.45/0001-zlib-zutil.diff
+@@ -0,0 +1,10 @@
++--- binutils-2.45/zlib/zutil.h.orig	2025-07-31 12:59:07
+++++ binutils-2.45/zlib/zutil.h	2025-07-31 13:00:05
++@@ -138,6 +138,7 @@
++ #endif
++ 
++ #if defined(MACOS) || defined(TARGET_OS_MAC)
+++#  include <stdio.h>
++ #  define OS_CODE  7
++ #  ifndef Z_SOLO
++ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
+diff --git a/patches/gcc-15.1.0/0010-zlib-zutil.diff b/patches/gcc-15.1.0/0010-zlib-zutil.diff
+new file mode 100644
+index 0000000..89662c5
+--- /dev/null
++++ b/patches/gcc-15.1.0/0010-zlib-zutil.diff
+@@ -0,0 +1,10 @@
++--- gcc-15.1.0/zlib/zutil.h.orig	2025-07-31 13:03:24
+++++ gcc-15.1.0/zlib/zutil.h	2025-07-31 11:59:48
++@@ -131,6 +131,7 @@
++ #endif
++ 
++ #if defined(MACOS) || defined(TARGET_OS_MAC)
+++#  include <stdio.h>
++ #  define OS_CODE  7
++ #  ifndef Z_SOLO
++ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
